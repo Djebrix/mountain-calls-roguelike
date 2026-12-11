@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — ASCII Roguelike</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0e13; color: #d7dce3;
+    font-family: "Courier New", monospace; }
+  #app { display: flex; height: 100vh; }
+  #stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  #map { width: 1014px; height: 608px; max-width: 100%; max-height: 100%;
+    background: #0d1117; border: 1px solid #2a3040; image-rendering: pixelated; }
+  #panel { width: 266px; flex: none; background: #11141b; border-left: 1px solid #2a3040;
+    padding: 12px 14px; overflow-y: auto; font-size: 13px; line-height: 1.45; }
+  #panel h1 { font-size: 16px; color: #fbbf24; margin: 2px 0 10px; letter-spacing: 1px; }
+  #panel h2 { font-size: 11px; color: #8b93a3; margin: 12px 0 3px; letter-spacing: 2px; }
+  #panel p { margin: 0; }
+  #hpwrap { height: 8px; background: #2a3040; margin-top: 4px; }
+  #hpbar { height: 100%; background: #4ade80; width: 100%; }
+  #log { list-style: none; margin: 0; padding: 0; }
+  #log li { margin-bottom: 5px; color: #b9c0cc; }
+  #log li:last-child { color: #fef08a; }
+  #panel footer { margin-top: 14px; color: #8b93a3; font-size: 11px; line-height: 1.6; }
+  .overlay { position: absolute; inset: 12px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(11, 14, 19, 0.92); padding: 24px; }
+  .overlay.hidden { display: none; }
+  .overlay h1 { font-size: 34px; color: #fbbf24; margin: 0 0 6px; letter-spacing: 3px; }
+  .overlay h2 { font-size: 15px; color: #d7dce3; font-weight: normal; margin: 0 0 18px; max-width: 640px; line-height: 1.6; }
+  .overlay p { max-width: 640px; line-height: 1.7; color: #b9c0cc; margin: 6px 0; }
+  .overlay .keys { color: #8b93a3; font-size: 13px; }
+  .overlay .prompt { color: #fef08a; font-size: 15px; margin-top: 18px; }
+  .overlay .credit { color: #565d6b; font-size: 11px; margin-top: 22px; }
+  #outcome-title { font-size: 30px; }
+  #outcome-report { color: #fef08a; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="map" width="1014" height="608" aria-label="The mountain pass, drawn in ASCII. You are @."></canvas>
+    <div id="title" class="overlay">
+      <h1>WHEN THE MOUNTAIN CALLS</h1>
+      <h2 id="title-quest"></h2>
+      <p>One adventurer. Nine regions of mountain pass. One quest per seed —
+         recover a relic, break a curse, or drive out a beast. A carved stone
+         somewhere in the pass tells the truth about where to go. The gear you
+         find — lantern, rope, moon charm, blade — opens the way through dark,
+         chasm and cursed mist. And the pass changes behind you: go back, and
+         it will not be the pass you left.</p>
+      <p class="keys">Move: arrows / WASD / hjkl &nbsp;·&nbsp; Wait: . &nbsp;·&nbsp; Help: ? &nbsp;·&nbsp; New run: n<br>
+         Click a tile to walk there. Bump into a foe to strike it. Death ends the run.</p>
+      <p class="prompt">Seed <span id="title-seed"></span> — press Enter to begin (R rerolls the seed)</p>
+      <p class="credit">An original ASCII roguelike by Djebrix. All art drawn in code — no borrowed assets, no external files.</p>
+    </div>
+    <div id="outcome" class="overlay hidden">
+      <h1 id="outcome-title"></h1>
+      <h2 id="outcome-body"></h2>
+      <p id="outcome-report"></p>
+      <p class="prompt">Press Enter for a new run (N also works)</p>
+      <p class="credit">An original ASCII roguelike by Djebrix. All art drawn in code — no borrowed assets, no external files.</p>
+    </div>
+    <div id="help" class="overlay hidden">
+      <h1>HOW TO PLAY</h1>
+      <p>@ is you. Move with arrows, WASD or hjkl; every step is a turn and the
+         pass answers. Bump into a foe to strike it. Walk over gear to take it:
+         the storm lantern parts the dark (:), the climbing rope crosses the
+         chasm (~), the moon charm parts the cursed mist (%), the Ironbrand
+         blade hits harder. Bitter herbs (+) heal. The carved stone (?) tells
+         the one true clue. Leaving a region and coming back changes it —
+         rockfall seals old ground and new things move in. Finish the quest to
+         win; at 0 HP the mountain keeps you, and the run reports its outcome.</p>
+      <p class="prompt">Press ? or Esc to return</p>
+    </div>
+  </div>
+  <aside id="panel">
+    <h1>WHEN THE MOUNTAIN CALLS</h1>
+    <p id="seedline"></p>
+    <h2>SEED</h2><p id="seed"></p>
+    <h2>REGION</h2><p id="region"></p>
+    <h2>QUEST</h2><p id="quest"></p>
+    <h2>CLUE</h2><p id="clue"></p>
+    <h2>GEAR</h2><p id="gear"></p>
+    <h2>HEALTH</h2><p id="hp"></p>
+    <div id="hpwrap"><div id="hpbar"></div></div>
+    <h2>TURNS · FOES · REGIONS</h2><p><span id="turns"></span> · <span id="kills"></span> · <span id="visited"></span></p>
+    <h2>LOG</h2><ol id="log"></ol>
+    <footer>Move: arrows / WASD / hjkl · Wait: . · Help: ? · New run: n<br>
+    Original game by Djebrix. All art drawn in code — no borrowed assets.</footer>
+  </aside>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
